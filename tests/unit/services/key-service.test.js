@@ -105,7 +105,7 @@ describe('KeyService', () => {
 
     const payload = JSON.parse(await readFile(walletPath('default'), 'utf8'))
     expect(decrypt(payload, 'new-pass')).toBe(SEED_PHRASE)
-    expect(() => decrypt(payload, PASSPHRASE)).toThrow('aes/gcm: invalid ghash tag')
+    expect(() => decrypt(payload, PASSPHRASE)).toThrow('aes-gcm: invalid tag')
   })
 
   it('throws InvalidSeedPhraseError for invalid phrases', async () => {

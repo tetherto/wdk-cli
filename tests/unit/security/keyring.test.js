@@ -58,7 +58,7 @@ describe('Keyring', () => {
   it('rejects the wrong passphrase on retrieve', async () => {
     await writeFile(path, JSON.stringify(DUMMY_PAYLOAD))
 
-    await expect(keyring.retrieve('wrong-pass')).rejects.toThrow('aes/gcm: invalid ghash tag')
+    await expect(keyring.retrieve('wrong-pass')).rejects.toThrow('aes-gcm: invalid tag')
   })
 
   it('stores the seed phrase encrypted, with no temp file left behind', async () => {
