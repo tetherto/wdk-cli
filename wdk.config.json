@@ -7,9 +7,9 @@
     }
   },
   "modules": {
-    "@tetherto/wdk-wallet-btc": { "version": "1.0.0-beta.15" },
+    "@tetherto/wdk-wallet-btc": { "version": "1.0.0-beta.19" },
     "@tetherto/wdk-wallet-evm": {
-      "version": "1.0.0-beta.18",
+      "version": "1.0.0-beta.29",
       "methods": {
         "getAllowance": { "kind": "read", "params": { "token": "string", "spender": "string" } },
         "getTokenBalances": { "kind": "read", "params": { "tokenAddresses": "string[]" } },
@@ -17,7 +17,7 @@
       }
     },
     "@tetherto/wdk-wallet-evm-erc-4337": {
-      "version": "1.0.0-beta.18",
+      "version": "1.0.0-beta.30",
       "methods": {
         "getAllowance": { "kind": "read", "params": { "token": "string", "spender": "string" } },
         "getTokenBalances": { "kind": "read", "params": { "tokenAddresses": "string[]" } },
@@ -26,9 +26,9 @@
         "approve": { "kind": "write", "style": "object", "params": { "token": "string", "spender": "string", "amount": "bigint" } }
       }
     },
-    "@tetherto/wdk-wallet-solana": { "version": "1.0.0-beta.14" },
+    "@tetherto/wdk-wallet-solana": { "version": "1.0.0-beta.23" },
     "@tetherto/wdk-wallet-spark": {
-      "version": "1.0.0-beta.25",
+      "version": "1.0.0-beta.36",
       "methods": {
         "getStaticDepositAddress": { "kind": "read", "params": {} },
         "getSingleUseDepositAddress": { "kind": "read", "params": {} },
@@ -41,13 +41,13 @@
         "quotePayLightningInvoice": { "kind": "read", "style": "object", "params": { "encodedInvoice": "string", "amountSats": "number?" } }
       }
     },
-    "@tetherto/wdk-wallet-tron": { "version": "1.0.0-beta.13" },
-    "@tetherto/wdk-protocol-fiat-moonpay": { "version": "1.0.0-beta.3" },
+    "@tetherto/wdk-wallet-tron": { "version": "1.0.0-beta.21" },
+    "@tetherto/wdk-protocol-fiat-moonpay": { "version": "1.0.0-beta.8" },
     "@transak/wdk-protocol-fiat-transak": { "version": "1.0.2" },
     "@tetherto/wdk-indexer-http": { "version": "1.0.1" },
-    "@tetherto/wdk-pricing-bitfinex-http": { "version": "1.0.0-beta.5" },
-    "@tetherto/wdk-protocol-swap-velora-evm": { "version": "1.0.0-beta.6" },
-    "@tetherto/wdk-protocol-bridge-usdt0-evm": { "version": "1.0.0-beta.7" },
+    "@tetherto/wdk-pricing-bitfinex-http": { "version": "1.0.0-beta.9" },
+    "@tetherto/wdk-protocol-swap-velora-evm": { "version": "1.0.0-beta.12" },
+    "@tetherto/wdk-protocol-bridge-usdt0-evm": { "version": "1.0.0-beta.15" },
     "@rhino.fi/wdk-protocol-swidge-rhinofi": { "version": "1.3.1" },
     "@symbiosis-finance/wdk-protocol-swidge-symbiosis": { "version": "1.3.0" }
   },
