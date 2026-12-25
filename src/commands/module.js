@@ -23,7 +23,8 @@ import {
   resolveRemoveTarget,
   saveCustomModule,
   removeCustomModule,
-  setModuleEnabled
+  setModuleEnabled,
+  validateModuleSpec
 } from '../services/module-service.js'
 import { setOverride } from '../services/override-service.js'
 import { applyToggle } from '../ui/toggle.js'
@@ -152,6 +153,7 @@ export function registerModuleCommand (program) {
   add.action(async (options) => {
     try {
       const { name, version: specVersion } = parseModuleName(options.name)
+      validateModuleSpec(name, specVersion)
       const target = resolveAddTarget(name, specVersion)
 
       const version = target.version || runNpm(['view', name, 'version'], { capture: true })
