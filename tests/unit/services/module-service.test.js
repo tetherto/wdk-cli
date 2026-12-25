@@ -14,6 +14,7 @@
 
 import { jest } from '@jest/globals'
 import { createRequire } from 'node:module'
+import { WdkCliError, ErrorCode } from '../../../src/errors/index.js'
 
 const getConfig = jest.fn()
 const setConfig = jest.fn()
@@ -33,7 +34,8 @@ const {
   resolveRemoveTarget,
   saveCustomModule,
   removeCustomModule,
-  setModuleEnabled
+  setModuleEnabled,
+  validateModuleSpec
 } = await import('../../../src/services/module-service.js')
 
 const require = createRequire(import.meta.url)
@@ -157,6 +159,67 @@ describe('getModuleStatuses', () => {
       status: 'not installed',
       source: 'custom'
     })
+  })
+})
+
+describe('validateModuleSpec', () => {
+  it.each([
+    ['an unscoped name', 'wdk-wallet-ton', undefined],
+    ['a scoped name', '@tetherto/wdk-wallet-ton', undefined],
+    ['a scope with a dot', '@rhino.fi/wdk-protocol-swidge-rhinofi', undefined],
+    ['an exact version', '@tetherto/wdk-wallet-ton', '1.0.0'],
+    ['a pre-release version', '@tetherto/wdk-wallet-ton', '1.0.0-beta.12'],
+    ['build metadata', '@tetherto/wdk-wallet-ton', '1.2.3+build.1'],
+    ['a 214-character name', 'a'.repeat(214), undefined]
+  ])('accepts %s', (_label, name, version) => {
+    expect(() => validateModuleSpec(name, version)).not.toThrow()
+  })
+
+  it.each([
+    ['an empty name', '', undefined],
+    ['a name starting with a dash', '-wdk-wallet-ton', undefined],
+    ['a name starting with a dot', '.wdk-wallet-ton', undefined],
+    ['a name starting with an underscore', '_wdk-wallet-ton', undefined],
+    ['a name over 214 characters', 'a'.repeat(215), undefined],
+    ['an uppercase name', 'WDK-Wallet-TON', undefined],
+    ['an empty version', 'wdk-wallet-ton', ''],
+    ['a version range', 'wdk-wallet-ton', '^1.0.0'],
+    ['a partial version', 'wdk-wallet-ton', '1.0'],
+    ['a dist-tag as version', 'wdk-wallet-ton', 'latest']
+  ])('rejects %s', (_label, name, version) => {
+    expect(() => validateModuleSpec(name, version)).toThrow(WdkCliError)
+    try {
+      validateModuleSpec(name, version)
+    } catch (error) {
+      expect(error.code).toBe(ErrorCode.INVALID_ARGUMENT)
+      expect(error.suggestion).toBeTruthy()
+    }
+  })
+
+  it.each([
+    ['an ampersand', 'pkg&calc'],
+    ['a pipe', 'pkg|calc'],
+    ['a redirect', 'pkg>out'],
+    ['a double quote', 'pkg"x'],
+    ['a percent sign', 'pkg%PATH%'],
+    ['a caret', 'pkg^1.0.0'],
+    ['a space', 'pkg name'],
+    ['a newline', 'pkg\nrmdir']
+  ])('rejects a name with %s', (_label, name) => {
+    expect(() => validateModuleSpec(name, undefined)).toThrow(WdkCliError)
+  })
+
+  it.each([
+    ['an ampersand', '1.0.0&calc'],
+    ['a pipe', '1.0.0|calc'],
+    ['a redirect', '1.0.0>out'],
+    ['a double quote', '1.0.0"x'],
+    ['a percent sign', '%PATH%'],
+    ['a caret', '1.0.0^2'],
+    ['a space', '1.0.0 beta'],
+    ['a newline', '1.0.0\nrmdir']
+  ])('rejects a version with %s', (_label, version) => {
+    expect(() => validateModuleSpec('wdk-wallet-ton', version)).toThrow(WdkCliError)
   })
 })
 
