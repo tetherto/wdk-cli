@@ -13,12 +13,12 @@
 // limitations under the License.
 
 import { daemonClient } from '../daemon/client.js'
-import { validateNetwork } from '../config/networks.js'
+import { validateNetwork, getFeeTokenAddress } from '../config/networks.js'
 import { resolveTokenIdentifier, getTokenByName, getNativeToken, toBaseUnits } from '../services/token-service.js'
 import { convertToUsd } from '../services/price-service.js'
 import { validateRecipient } from '../services/address-service.js'
 import { getProtocol } from '../services/protocol-service.js'
-import { formatAmount } from '../ui/formatters.js'
+import { formatAmount, formatTokenAmount } from '../ui/formatters.js'
 import { WdkCliError, ErrorCode } from '../errors/index.js'
 
 /** @typedef {import('../daemon/protocol.js').SkippedProtocol} SkippedProtocol */
@@ -194,9 +194,11 @@ export async function previewSwap (input) {
 /**
  * Formats the winning quote's fees for display, split by whether the user pays
  * them on top or the provider already deducted them from the quoted amounts.
- * Swap and bridge fees are native-denominated and always on top; swidge fees
- * are itemised per fee (see {@link formatSwidgeFees}). BigInt fees cross the
- * IPC socket as decimal strings.
+ * Swap and bridge gas fees use the network's fee token (the paymaster token on
+ * ERC-4337 networks, or the native asset otherwise); bridge protocol fees are
+ * native-denominated. Swidge fees are itemised per fee (see
+ * {@link formatSwidgeFees}). BigInt fees cross the IPC socket as decimal
+ * strings.
  *
  * @param {string} network - The source network name.
  * @param {ReturnType<typeof resolveToken>} from - The resolved source token.
@@ -210,9 +212,12 @@ function formatQuoteFees (network, from, to, fees) {
     return formatSwidgeFees(native ? [from, to, native] : [from, to], fees)
   }
   const f = /** @type {{ gas?: unknown, bridge?: unknown }} */ (fees ?? {})
-  if (typeof f.gas !== 'string' || !/^\d+$/.test(f.gas) || !native) return {}
-  const parts = [`${formatAmount(BigInt(f.gas), native.decimals, native.symbol)} gas`]
-  if (typeof f.bridge === 'string' && /^\d+$/.test(f.bridge)) {
+  const feeToken = getFeeTokenAddress(network)
+  if (typeof f.gas !== 'string' || !/^\d+$/.test(f.gas)) return {}
+  if (!feeToken && !native) return {}
+  const { formatted: gasFormatted } = formatTokenAmount(BigInt(f.gas), f.gas, network, feeToken)
+  const parts = [`${gasFormatted} gas`]
+  if (typeof f.bridge === 'string' && /^\d+$/.test(f.bridge) && native) {
     parts.push(`${formatAmount(BigInt(f.bridge), native.decimals, native.symbol)} bridge fee`)
   }
   return { feesFormatted: parts.join(' + ') }

@@ -607,6 +607,23 @@
       }
     },
     {
+      "id": "smart-account-arbitrum/usdt0",
+      "chainId": "eip155:42161",
+      "network": "smart-account-arbitrum",
+      "slug": "usdt0",
+      "symbol": "USDT0",
+      "name": "USDT0",
+      "decimals": 6,
+      "isNative": false,
+      "address": "0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9",
+      "testnet": false,
+      "metadata": {
+        "slugs": {
+          "bitfinex": "UST"
+        }
+      }
+    },
+    {
       "id": "smart-account-base/eth",
       "chainId": "eip155:8453",
       "network": "smart-account-base",
@@ -624,6 +641,23 @@
             "slug": "ETH",
             "network": "base"
           }
+        }
+      }
+    },
+    {
+      "id": "smart-account-base/usdt",
+      "chainId": "eip155:8453",
+      "network": "smart-account-base",
+      "slug": "usdt",
+      "symbol": "USDT",
+      "name": "USDT",
+      "decimals": 6,
+      "isNative": false,
+      "address": "0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2",
+      "testnet": false,
+      "metadata": {
+        "slugs": {
+          "bitfinex": "UST"
         }
       }
     },

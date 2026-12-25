@@ -47,13 +47,17 @@ jest.unstable_mockModule('../../../src/config/constants.js', () => ({
   getWalletPath: (name) => join(tempDir, 'wallets', name, 'seed.enc')
 }))
 
+const getAccountMock = jest.fn()
+
 jest.unstable_mockModule('../../../src/services/wdk-service.js', () => ({
   WdkService: class {
     createInstance () {}
+    getAccount (...args) { return getAccountMock(...args) }
     dispose () {}
   }
 }))
 
+const { configService } = await import('../../../src/services/config-service.js')
 const { WalletDaemon } = await import('../../../src/daemon/server.js')
 const { MAX_SESSION_TTL_MINUTES } = constants
 
@@ -238,5 +242,155 @@ describe('the daemon IPC endpoint', () => {
     })
 
     expect(reply.ok).toBe(false)
+  })
+})
+
+describe('the daemon estimate_fee action', () => {
+  const FROM = '0x1111111111111111111111111111111111111111'
+  const TO = '0x2222222222222222222222222222222222222222'
+  const SEPOLIA_USDT = '0xd077A400968890Eacc75cdc901F0356c943e4fDb'
+  const UNKNOWN_PAYMASTER_TOKEN = '0x9999999999999999999999999999999999999999'
+
+  beforeAll(async () => {
+    writeWallet('fee-test')
+    await send({ action: 'unlock_wallet', wallet: 'fee-test', passphrase: PASSPHRASE, ttl: 1 })
+  })
+
+  beforeEach(() => {
+    getAccountMock.mockReset()
+  })
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('formats native-gas fees with native decimals and symbol on EOA networks', async () => {
+    const quoteSendTransaction = jest.fn().mockResolvedValue({ fee: 21000000000000n })
+    const getAddress = jest.fn().mockResolvedValue(FROM)
+    getAccountMock.mockResolvedValue({ quoteSendTransaction, getAddress })
+
+    const reply = await send({
+      action: 'estimate_fee',
+      wallet: 'fee-test',
+      network: 'ethereum',
+      index: 0,
+      to: TO,
+      amount: '1000000000000000000'
+    })
+
+    expect(reply).toEqual({
+      ok: true,
+      data: { fee: '21000000000000', feeFormatted: '0.000021 ETH', from: FROM }
+    })
+    expect(getAccountMock).toHaveBeenCalledWith('ethereum', 0)
+    expect(quoteSendTransaction).toHaveBeenCalledWith({ to: TO, value: 1000000000000000000n })
+  })
+
+  it.each([
+    ['smart-account-sepolia', SEPOLIA_USDT, '0.096 USDT'],
+    ['smart-account-arbitrum', '0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9', '0.096 USDT0'],
+    ['smart-account-base', '0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2', '0.096 USDT']
+  ])('formats paymaster-token transfer fees on %s', async (network, token, expectedFeeFormatted) => {
+    const quoteTransfer = jest.fn().mockResolvedValue({ fee: 96000n })
+    const getAddress = jest.fn().mockResolvedValue(FROM)
+    getAccountMock.mockResolvedValue({ quoteTransfer, getAddress })
+
+    const reply = await send({
+      action: 'estimate_fee',
+      wallet: 'fee-test',
+      network,
+      index: 0,
+      to: TO,
+      amount: '1000000',
+      token
+    })
+
+    expect(reply).toEqual({
+      ok: true,
+      data: { fee: '96000', feeFormatted: expectedFeeFormatted, from: FROM }
+    })
+    expect(getAccountMock).toHaveBeenCalledWith(network, 0)
+    expect(quoteTransfer).toHaveBeenCalledWith({ token, recipient: TO, amount: 1000000n })
+  })
+
+  it('formats smart-account fees in native units when useNativeCoins is enabled', async () => {
+    jest.spyOn(configService, 'get').mockImplementation((key) =>
+      key === 'networks.smart-account-sepolia'
+        ? { useNativeCoins: true, paymasterToken: { address: SEPOLIA_USDT } }
+        : undefined
+    )
+    const quoteSendTransaction = jest.fn().mockResolvedValue({ fee: 21000000000000n })
+    const getAddress = jest.fn().mockResolvedValue(FROM)
+    getAccountMock.mockResolvedValue({ quoteSendTransaction, getAddress })
+
+    const reply = await send({
+      action: 'estimate_fee',
+      wallet: 'fee-test',
+      network: 'smart-account-sepolia',
+      index: 0,
+      to: TO,
+      amount: '1000000000000000000'
+    })
+
+    expect(reply).toEqual({
+      ok: true,
+      data: { fee: '21000000000000', feeFormatted: '0.000021 ETH', from: FROM }
+    })
+    expect(getAccountMock).toHaveBeenCalledWith('smart-account-sepolia', 0)
+    expect(quoteSendTransaction).toHaveBeenCalledWith({ to: TO, value: 1000000000000000000n })
+  })
+
+  it('formats zero fee in native units when isSponsored is enabled', async () => {
+    jest.spyOn(configService, 'get').mockImplementation((key) =>
+      key === 'networks.smart-account-sepolia'
+        ? { isSponsored: true, paymasterToken: { address: SEPOLIA_USDT } }
+        : undefined
+    )
+    const quoteSendTransaction = jest.fn().mockResolvedValue({ fee: 0n })
+    const getAddress = jest.fn().mockResolvedValue(FROM)
+    getAccountMock.mockResolvedValue({ quoteSendTransaction, getAddress })
+
+    const reply = await send({
+      action: 'estimate_fee',
+      wallet: 'fee-test',
+      network: 'smart-account-sepolia',
+      index: 0,
+      to: TO,
+      amount: '1000000000000000000'
+    })
+
+    expect(reply).toEqual({
+      ok: true,
+      data: { fee: '0', feeFormatted: '0 ETH', from: FROM }
+    })
+    expect(getAccountMock).toHaveBeenCalledWith('smart-account-sepolia', 0)
+    expect(quoteSendTransaction).toHaveBeenCalledWith({ to: TO, value: 1000000000000000000n })
+  })
+
+  it('falls back to raw base units when the paymaster token is unregistered', async () => {
+    jest.spyOn(configService, 'get').mockImplementation((key) =>
+      key === 'networks.smart-account-sepolia'
+        ? { paymasterToken: { address: UNKNOWN_PAYMASTER_TOKEN } }
+        : undefined
+    )
+    const quoteSendTransaction = jest.fn().mockResolvedValue({ fee: 96000n })
+    const getAddress = jest.fn().mockResolvedValue(FROM)
+    getAccountMock.mockResolvedValue({ quoteSendTransaction, getAddress })
+
+    const reply = await send({
+      action: 'estimate_fee',
+      wallet: 'fee-test',
+      network: 'smart-account-sepolia',
+      index: 0,
+      to: TO,
+      amount: '1000000000000000000'
+    })
+
+    expect(reply).toEqual({
+      ok: true,
+      data: { fee: '96000', feeFormatted: '96000 tokens (base units)', from: FROM }
+    })
+    expect(getAccountMock).toHaveBeenCalledWith('smart-account-sepolia', 0)
+    expect(quoteSendTransaction).toHaveBeenCalledWith({ to: TO, value: 1000000000000000000n })
   })
 })

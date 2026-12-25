@@ -28,12 +28,12 @@ import {
 import { configService } from '../services/config-service.js'
 import { deriveKey, decryptWithKey } from '@tetherto/wdk-utils'
 import { WdkService } from '../services/wdk-service.js'
-import { isValidNetwork, getNetworkConfig } from '../config/networks.js'
+import { isValidNetwork, getNetworkConfig, getFeeTokenAddress } from '../config/networks.js'
 import { getTokenByAddress } from '../services/token-service.js'
 import { getMethod, convertMethodArgs, bigintReplacer } from '../services/methods.js'
 import { quoteBest, executeBest } from '../services/swap-orchestrator.js'
 import { WdkCliError, ErrorCode } from '../errors/index.js'
-import { formatAmount } from '../ui/formatters.js'
+import { formatTokenAmount } from '../ui/formatters.js'
 
 /** @typedef {import('./protocol.js').DaemonRequest} DaemonRequest */
 /** @typedef {import('./protocol.js').DaemonResponse} DaemonResponse */
@@ -469,7 +469,6 @@ export class WalletDaemon {
         }
         try {
           const wdk = this.#requireWallet(wallet)
-          const networkConfig = getNetworkConfig(req.network)
           const account = await wdk.getAccount(req.network, req.index ?? 0)
 
           let fee
@@ -488,9 +487,15 @@ export class WalletDaemon {
             fee = quote.fee
           }
 
-          const feeFormatted = formatAmount(fee, networkConfig.decimals, networkConfig.nativeSymbol)
+          const feeRaw = fee.toString()
+          const { formatted: feeFormatted } = formatTokenAmount(
+            fee,
+            feeRaw,
+            req.network,
+            getFeeTokenAddress(req.network)
+          )
 
-          return { ok: true, data: { fee: fee.toString(), feeFormatted, from: await account.getAddress() } }
+          return { ok: true, data: { fee: feeRaw, feeFormatted, from: await account.getAddress() } }
         } catch (e) {
           return errorResponse(e)
         }

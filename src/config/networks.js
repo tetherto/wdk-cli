@@ -364,6 +364,37 @@ export function deleteCustomNetwork (name) {
 }
 
 /**
+ * Fee-relevant fields of a network's effective wallet SDK configuration.
+ *
+ * @typedef {Object} NetworkFeeConfig
+ * @property {unknown} [useNativeCoins] - Whether native coins are used instead of a paymaster.
+ * @property {unknown} [isSponsored] - Whether transactions are sponsored by a paymaster policy.
+ * @property {Object} [paymasterToken] - Optional paymaster token configuration.
+ * @property {unknown} [paymasterToken.address] - Contract address of the paymaster token.
+ */
+
+/**
+ * Returns the contract address of the token used to pay transaction fees on
+ * a network, or `undefined` when fees are paid in the network's native asset.
+ *
+ * ERC-4337 networks configured with a paymaster token pay fees in that token
+ * unless `useNativeCoins` or `isSponsored` is enabled on the effective
+ * network config.
+ *
+ * @param {string} network - Network name.
+ * @returns {string | undefined} The fee token contract address, or `undefined` for native fees.
+ */
+export function getFeeTokenAddress (network) {
+  const stored = configService.get(`networks.${network}`)
+  const sdkConfig = /** @type {NetworkFeeConfig | undefined} */ (
+    stored && typeof stored === 'object' ? stored : getOwn(walletsFile.networks, network)?.config
+  )
+  if (!sdkConfig || sdkConfig.useNativeCoins || sdkConfig.isSponsored) return undefined
+  const address = sdkConfig.paymasterToken?.address
+  return typeof address === 'string' && address.length > 0 ? address : undefined
+}
+
+/**
  * Throws if the given network name is not valid.
  *
  * @param {string} network - Network name to validate.
