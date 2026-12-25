@@ -139,7 +139,7 @@ describe('getFeeTokenAddress', () => {
     ['smart-account-plasma', '0xB8CE59FC3717ada4C02eaDF9682A9e934F625ebb', 'USDT0', 6]
   ])('returns the registered paymaster token address for %s', (network, expectedAddress, expectedSymbol, expectedDecimals) => {
     const address = getFeeTokenAddress(network)
-    const token = getTokenByAddress(network, address)
+    const token = getTokenByAddress(network, expectedAddress)
 
     expect(address).toBe(expectedAddress)
     expect(token.symbol).toBe(expectedSymbol)
@@ -195,6 +195,29 @@ describe('getFeeTokenAddress', () => {
     )
 
     expect(getFeeTokenAddress('smart-account-ethereum')).toBe(CUSTOM_PAYMASTER)
+  })
+
+  it('respects user config that clears or omits paymasterToken without falling back to built-in defaults', () => {
+    jest.spyOn(configService, 'get').mockImplementation((key) =>
+      key === 'networks.smart-account-ethereum'
+        ? { chainId: 1, paymasterToken: null }
+        : undefined
+    )
+    expect(getFeeTokenAddress('smart-account-ethereum')).toBeUndefined()
+
+    jest.spyOn(configService, 'get').mockImplementation((key) =>
+      key === 'networks.smart-account-ethereum'
+        ? { chainId: 1 }
+        : undefined
+    )
+    expect(getFeeTokenAddress('smart-account-ethereum')).toBeUndefined()
+
+    jest.spyOn(configService, 'get').mockImplementation((key) =>
+      key === 'networks.smart-account-ethereum'
+        ? { paymasterToken: { address: '' } }
+        : undefined
+    )
+    expect(getFeeTokenAddress('smart-account-ethereum')).toBeUndefined()
   })
 
   it('returns undefined for unknown and inherited object property names', () => {

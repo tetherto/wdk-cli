@@ -286,4 +286,77 @@ describe('previewSwap', () => {
     expect(quote).toHaveBeenCalledWith('swap', 'smart-account-ethereum', 0, SWAP_REQUEST, undefined, 'main')
     expect(convertToUsd).toHaveBeenCalledWith('smart-account-ethereum', 50000000000000000n, undefined)
   })
+
+  it('formats swidge source-chain gas in the paymaster token even when neither traded token is the paymaster token', async () => {
+    const XAUT = '0x68749665FF8D2d112Fa859AA293F07A622782F38'
+    const DUMMY_QUOTE = {
+      protocol: 'rhinofi',
+      from: FROM,
+      outputAmount: '1000000',
+      fees: [
+        {
+          type: 'network',
+          amount: '96000',
+          token: 'USDT',
+          included: false,
+          description: 'Source-chain gas for the deposit'
+        },
+        {
+          type: 'network',
+          amount: '50000',
+          token: ETH_USDT.toLowerCase(),
+          included: false,
+          description: 'Approval gas'
+        }
+      ],
+      skipped: []
+    }
+    quote.mockResolvedValue(DUMMY_QUOTE)
+
+    const preview = await previewSwap({
+      kind: 'swap',
+      network: 'smart-account-ethereum',
+      index: 0,
+      fromToken: 'eth',
+      toToken: 'xaut',
+      amountIn: '1'
+    })
+
+    expect(preview).toEqual({
+      kind: 'swap',
+      network: 'smart-account-ethereum',
+      toNetwork: undefined,
+      from: FROM,
+      protocol: 'rhinofi',
+      fromToken: 'ETH',
+      toToken: 'XAUT',
+      exactSide: 'in',
+      payFormatted: '1 ETH',
+      receiveFormatted: '1 XAUT',
+      outputAmount: '1000000',
+      receiveUsd: 100,
+      fees: DUMMY_QUOTE.fees,
+      feesFormatted: '0.096 USDT Source-chain gas for the deposit + 0.05 USDT Approval gas',
+      skipped: []
+    })
+    expect(quote).toHaveBeenCalledWith(
+      'swap',
+      'smart-account-ethereum',
+      0,
+      {
+        fromToken: { address: NATIVE_SENTINEL, decimals: 18, symbol: 'ETH', isNative: true },
+        toToken: { address: XAUT, decimals: 6, symbol: 'XAUT', isNative: false },
+        toChain: undefined,
+        amountIn: '1000000000000000000',
+        amountOut: undefined,
+        recipient: undefined,
+        fromSymbol: 'ETH',
+        toSymbol: 'XAUT',
+        toNetwork: undefined
+      },
+      undefined,
+      'main'
+    )
+    expect(convertToUsd).toHaveBeenCalledWith('smart-account-ethereum', 1000000n, XAUT)
+  })
 })

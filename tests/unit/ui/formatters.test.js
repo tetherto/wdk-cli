@@ -121,6 +121,20 @@ describe('formatters', () => {
       })
     })
 
+    it('matches registered EVM paymaster token addresses case-insensitively', () => {
+      expect(
+        formatTokenAmount(
+          96000n,
+          '96000',
+          'smart-account-arbitrum',
+          '0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9'
+        )
+      ).toEqual({
+        formatted: '0.096 USDT0',
+        symbol: 'USDT0'
+      })
+    })
+
     it('falls back to raw base units for an unregistered token address', () => {
       expect(
         formatTokenAmount(
