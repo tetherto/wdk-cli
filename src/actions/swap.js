@@ -221,7 +221,7 @@ function formatQuoteFees (network, from, to, fees) {
     const tokens = [from, to]
     if (native) tokens.push(native)
     if (paymaster) tokens.push(paymaster)
-    return formatSwidgeFees(tokens, fees)
+    return formatSwidgeFees(tokens, fees, paymaster)
   }
   const f = /** @type {{ gas?: unknown, bridge?: unknown }} */ (fees ?? {})
   if (typeof f.gas !== 'string' || !/^\d+$/.test(f.gas)) return {}
@@ -240,9 +240,10 @@ function formatQuoteFees (network, from, to, fees) {
  *
  * @param {{ address?: string, symbol: string, decimals: number }[]} tokens - Tokens with known decimals.
  * @param {unknown[]} fees - The provider's itemised fee list.
+ * @param {{ address?: string, symbol: string, decimals: number }} [paymaster] - Optional network paymaster token fallback for unmatched non-included network fees (e.g. `USDT` reported for `USDT0`).
  * @returns {FormattedFees} The formatted fees; empty when the list is empty.
  */
-function formatSwidgeFees (tokens, fees) {
+function formatSwidgeFees (tokens, fees, paymaster) {
   /** @type {string[]} */
   const paid = []
   /** @type {string[]} */
@@ -256,9 +257,18 @@ function formatSwidgeFees (tokens, fees) {
       : typeof fee.type === 'string' ? `${fee.type} fee` : 'fee'
     const amount = typeof fee.amount === 'string' && /^\d+$/.test(fee.amount) ? fee.amount : ''
     const tokenId = typeof fee.token === 'string' ? fee.token : ''
-    const match = tokens.find((t) =>
+    const exactMatch = tokens.find((t) =>
       (t.address && t.address.toLowerCase() === tokenId.toLowerCase()) ||
       t.symbol.toUpperCase() === tokenId.toUpperCase()
+    )
+    const isForeignAddress = /^0x[0-9a-fA-F]{40}$/.test(tokenId)
+    const match = exactMatch ?? (
+      fee.included !== true &&
+      paymaster &&
+      (fee.type === undefined || fee.type === 'network') &&
+      !isForeignAddress
+        ? paymaster
+        : undefined
     )
     const value = amount && match ? formatAmount(BigInt(amount), match.decimals, match.symbol) : ''
 

@@ -359,4 +359,66 @@ describe('previewSwap', () => {
     )
     expect(convertToUsd).toHaveBeenCalledWith('smart-account-ethereum', 1000000n, XAUT)
   })
+
+  it('falls back to the paymaster token on Arbitrum when Rhino.fi reports USDT for a USDT0 paymaster', async () => {
+    const UNKNOWN_TOKEN_ADDR = '0x9999999999999999999999999999999999999999'
+    const DUMMY_QUOTE = {
+      protocol: 'rhinofi',
+      from: FROM,
+      outputAmount: '1000000',
+      fees: [
+        {
+          type: 'network',
+          amount: '96000',
+          token: 'USDT',
+          included: false,
+          description: 'Source-chain gas for the deposit'
+        },
+        {
+          type: 'provider',
+          amount: '50000',
+          token: 'UNKNOWN',
+          included: true,
+          description: 'Provider spread'
+        },
+        {
+          type: 'network',
+          amount: '12345',
+          token: UNKNOWN_TOKEN_ADDR,
+          included: false
+        }
+      ],
+      skipped: []
+    }
+    quote.mockResolvedValue(DUMMY_QUOTE)
+
+    const preview = await previewSwap({
+      kind: 'swap',
+      network: 'smart-account-arbitrum',
+      index: 0,
+      fromToken: 'eth',
+      toToken: 'usdt0',
+      amountIn: '1'
+    })
+
+    expect(preview).toEqual({
+      kind: 'swap',
+      network: 'smart-account-arbitrum',
+      toNetwork: undefined,
+      from: FROM,
+      protocol: 'rhinofi',
+      fromToken: 'ETH',
+      toToken: 'USDT0',
+      exactSide: 'in',
+      payFormatted: '1 ETH',
+      receiveFormatted: '1 USDT0',
+      outputAmount: '1000000',
+      receiveUsd: 100,
+      fees: DUMMY_QUOTE.fees,
+      feesFormatted: `0.096 USDT0 Source-chain gas for the deposit + 12345 ${UNKNOWN_TOKEN_ADDR} network fee`,
+      feesIncludedFormatted: 'provider fees included in quote',
+      skipped: []
+    })
+    expect(convertToUsd).toHaveBeenCalledWith('smart-account-arbitrum', 1000000n, ARB_USDT0)
+  })
 })
