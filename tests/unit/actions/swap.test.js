@@ -421,4 +421,58 @@ describe('previewSwap', () => {
     })
     expect(convertToUsd).toHaveBeenCalledWith('smart-account-arbitrum', 1000000n, ARB_USDT0)
   })
+
+  it('uses source paymaster USDT0 (not destination USDT) on cross-network bridge quotes and never mis-maps foreign symbols like POL', async () => {
+    const DUMMY_QUOTE = {
+      protocol: 'rhinofi',
+      from: FROM,
+      outputAmount: '1000000',
+      fees: [
+        {
+          type: 'network',
+          amount: '96000',
+          token: 'USDT',
+          included: false,
+          description: 'Source-chain gas for the deposit'
+        },
+        {
+          type: 'network',
+          amount: '10000000000000000',
+          token: 'POL',
+          included: false,
+          description: 'Foreign gas fee'
+        }
+      ],
+      skipped: []
+    }
+    quote.mockResolvedValue(DUMMY_QUOTE)
+
+    const preview = await previewSwap({
+      kind: 'bridge',
+      network: 'smart-account-arbitrum',
+      toNetwork: 'ethereum',
+      index: 0,
+      fromToken: 'usdt0',
+      toToken: 'usdt',
+      amountIn: '1'
+    })
+
+    expect(preview).toEqual({
+      kind: 'bridge',
+      network: 'smart-account-arbitrum',
+      toNetwork: 'ethereum',
+      from: FROM,
+      protocol: 'rhinofi',
+      fromToken: 'USDT0',
+      toToken: 'USDT',
+      exactSide: 'in',
+      payFormatted: '1 USDT0',
+      receiveFormatted: '1 USDT',
+      outputAmount: '1000000',
+      receiveUsd: 100,
+      fees: DUMMY_QUOTE.fees,
+      feesFormatted: '0.096 USDT0 Source-chain gas for the deposit + 10000000000000000 POL Foreign gas fee',
+      skipped: []
+    })
+  })
 })

@@ -186,7 +186,7 @@ export async function previewSwap (input) {
     outputAmount: quote.outputAmount,
     receiveUsd,
     fees: quote.fees,
-    ...formatQuoteFees(input.network, from, to, quote.fees),
+    ...formatQuoteFees(input.network, from, to, quote.fees, crossNetwork),
     skipped: quote.skipped
   }
 }
@@ -196,6 +196,8 @@ export async function previewSwap (input) {
  * @property {string} [feesFormatted] - Fees charged on top of the quoted amounts.
  * @property {string} [feesIncludedFormatted] - Note for fees the provider already deducted from the quoted amounts.
  */
+
+const USDT_SYMBOL_ALIASES = new Set(['USDT', 'USDT0', 'USD₮', 'USD₮0'])
 
 /**
  * Formats the winning quote's fees for display, split by whether the user pays
@@ -210,18 +212,23 @@ export async function previewSwap (input) {
  * @param {ReturnType<typeof resolveToken>} from - The resolved source token.
  * @param {ReturnType<typeof resolveToken>} to - The resolved destination token.
  * @param {unknown} fees - The winning quote's fee breakdown.
+ * @param {boolean} [crossNetwork] - Whether the quote crosses networks.
  * @returns {FormattedFees} The formatted fees; empty when the quote reports none.
  */
-function formatQuoteFees (network, from, to, fees) {
+function formatQuoteFees (network, from, to, fees, crossNetwork = false) {
   const native = getNativeToken(network)
   const feeToken = getFeeTokenAddress(network)
   if (Array.isArray(fees)) {
     const paymaster = feeToken ? getTokenByAddress(network, feeToken) : undefined
     /** @type {{ address?: string, symbol: string, decimals: number }[]} */
+    const sourceTokens = [from]
+    if (native) sourceTokens.push(native)
+    if (paymaster) sourceTokens.push(paymaster)
+    /** @type {{ address?: string, symbol: string, decimals: number }[]} */
     const tokens = [from, to]
     if (native) tokens.push(native)
     if (paymaster) tokens.push(paymaster)
-    return formatSwidgeFees(tokens, fees, paymaster)
+    return formatSwidgeFees(tokens, fees, paymaster, crossNetwork ? sourceTokens : undefined)
   }
   const f = /** @type {{ gas?: unknown, bridge?: unknown }} */ (fees ?? {})
   if (typeof f.gas !== 'string' || !/^\d+$/.test(f.gas)) return {}
@@ -240,10 +247,11 @@ function formatQuoteFees (network, from, to, fees) {
  *
  * @param {{ address?: string, symbol: string, decimals: number }[]} tokens - Tokens with known decimals.
  * @param {unknown[]} fees - The provider's itemised fee list.
- * @param {{ address?: string, symbol: string, decimals: number }} [paymaster] - Optional network paymaster token fallback for unmatched non-included network fees (e.g. `USDT` reported for `USDT0`).
+ * @param {{ address?: string, symbol: string, decimals: number }} [paymaster] - Optional network paymaster token fallback for unmatched non-included USDt alias network fees (e.g. `USDT` reported for `USDT0`).
+ * @param {{ address?: string, symbol: string, decimals: number }[]} [sourceTokens] - Optional source-chain-only token list used for non-included network fees on cross-network quotes so destination tokens never override source paymaster formatting.
  * @returns {FormattedFees} The formatted fees; empty when the list is empty.
  */
-function formatSwidgeFees (tokens, fees, paymaster) {
+function formatSwidgeFees (tokens, fees, paymaster, sourceTokens) {
   /** @type {string[]} */
   const paid = []
   /** @type {string[]} */
@@ -257,16 +265,19 @@ function formatSwidgeFees (tokens, fees, paymaster) {
       : typeof fee.type === 'string' ? `${fee.type} fee` : 'fee'
     const amount = typeof fee.amount === 'string' && /^\d+$/.test(fee.amount) ? fee.amount : ''
     const tokenId = typeof fee.token === 'string' ? fee.token : ''
-    const exactMatch = tokens.find((t) =>
+    const isUnincludedNetworkFee = fee.included !== true && (fee.type === undefined || fee.type === 'network')
+    const candidates = isUnincludedNetworkFee && sourceTokens ? sourceTokens : tokens
+    const exactMatch = candidates.find((t) =>
       (t.address && t.address.toLowerCase() === tokenId.toLowerCase()) ||
       t.symbol.toUpperCase() === tokenId.toUpperCase()
     )
-    const isForeignAddress = /^0x[0-9a-fA-F]{40}$/.test(tokenId)
-    const match = exactMatch ?? (
-      fee.included !== true &&
+    const isUsdtPaymasterAlias = Boolean(
       paymaster &&
-      (fee.type === undefined || fee.type === 'network') &&
-      !isForeignAddress
+      USDT_SYMBOL_ALIASES.has(tokenId.toUpperCase()) &&
+      USDT_SYMBOL_ALIASES.has(paymaster.symbol.toUpperCase())
+    )
+    const match = exactMatch ?? (
+      isUnincludedNetworkFee && isUsdtPaymasterAlias
         ? paymaster
         : undefined
     )
