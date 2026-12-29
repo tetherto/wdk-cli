@@ -57,6 +57,55 @@ export function isWdkModulePackage (name) {
 }
 
 /**
+ * A single npm name segment: the whole unscoped name, the scope, or the part
+ * after the scope's slash. The first character is restricted so the name cannot
+ * begin with `-`, `.` or `_`, and the allowed set holds only URL-safe
+ * characters, so no shell metacharacter (`&`, `|`, `>`, `"`, `%`, `^`, spaces,
+ * newlines, ...) can appear.
+ */
+const NAME_SEGMENT = '[a-z0-9~][a-z0-9-._~]*'
+
+/** A valid npm package name, optionally scoped. Length is checked separately. */
+const PACKAGE_NAME = new RegExp(`^(@${NAME_SEGMENT}/)?${NAME_SEGMENT}$`)
+
+/**
+ * An exact SemVer 2.0.0 version (the official regex), e.g. `1.2.3` or
+ * `1.0.0-beta.12`. Ranges and partial versions do not match.
+ */
+const EXACT_SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/
+
+/**
+ * Validates a module spec before it ever reaches npm. On Windows the spec is
+ * passed to npm through cmd.exe, so an unvalidated name or version lets shell
+ * metacharacters turn into shell syntax; this rejects anything that is not a
+ * plain npm package name (optionally scoped, at most 214 characters, not
+ * starting with `-`, `.` or `_`) or, when a version is given, an exact SemVer.
+ * An empty version (as in `pkg@`) is rejected.
+ *
+ * @param {string} name - The parsed package name.
+ * @param {string} [version] - The parsed version, when the spec carried one.
+ * @returns {void}
+ * @throws {WdkCliError} When the name or version is not valid.
+ */
+export function validateModuleSpec (name, version) {
+  if (name.length > 214 || !PACKAGE_NAME.test(name)) {
+    throw new WdkCliError(
+      `Invalid package name '${name}'.`,
+      ErrorCode.INVALID_ARGUMENT,
+      'Use a plain npm package name, optionally scoped, up to 214 characters, ' +
+        'not starting with "-", "." or "_", e.g. @tetherto/wdk-wallet-ton.'
+    )
+  }
+  if (version !== undefined && !EXACT_SEMVER.test(version)) {
+    throw new WdkCliError(
+      `Invalid version '${version}' for '${name}'.`,
+      ErrorCode.INVALID_ARGUMENT,
+      'Pass an exact version such as 1.0.0 or 1.0.0-beta.12, or omit @<version> to install the latest.'
+    )
+  }
+}
+
+/**
  * Reads the installed version of a package from its package.json on disk.
  * Read directly (not via require): packages with an `exports` map do not
  * expose `./package.json` as an importable subpath.
