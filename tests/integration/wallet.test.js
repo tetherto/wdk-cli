@@ -124,6 +124,32 @@ describe('wallet import', () => {
     expect(wallets[0]).toMatchObject({ name: 'main', default: true, unlocked: true })
   })
 
+  it('imports a seed phrase split over several lines in full', async () => {
+    // The first line is a valid phrase on its own, so importing only that one
+    // would open another wallet and still look like it worked.
+    const first = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
+    const second = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon almost'
+
+    const imported = await cli.json(['wallet', 'import', '--name', 'main', '--seed-stdin'], {
+      unlocked: true,
+      stdin: `${first}\r\n\r\n  ${second}\r\n`
+    })
+    const exported = await cli.json(['wallet', 'export', '--name', 'main'], { unlocked: true })
+
+    expect(exported.seedPhrase).toBe(`${first} ${second}`)
+    expect(imported).toEqual({ wallet: 'main', imported: true, words: 24, setAsDefault: true })
+  })
+
+  it('says how many words were imported', async () => {
+    const result = await cli.run(['wallet', 'import', '--name', 'main', '--seed-stdin'], {
+      unlocked: true,
+      stdin: SEED + '\n'
+    })
+
+    expect(result.code).toBe(0)
+    expect(result.output).toContain("Seed phrase (12 words) imported and encrypted as 'main'.")
+  })
+
   it('refuses a seed that is not valid BIP-39', async () => {
     const result = await cli.run(['wallet', 'import', '--name', 'bad', '--seed-stdin'], {
       unlocked: true,

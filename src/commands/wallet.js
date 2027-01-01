@@ -21,7 +21,7 @@ import { daemonClient } from '../daemon/client.js'
 import { configService } from '../services/config-service.js'
 import { SESSION_TTL_MINUTES, MAX_SESSION_TTL_MINUTES, getWalletDir } from '../config/constants.js'
 import { WdkCliError, ErrorCode, handleError } from '../errors/index.js'
-import { promptPassphrase, promptSeedPhrase, readLineFromStdin } from '../ui/prompts.js'
+import { promptPassphrase, promptSeedPhrase, readLineFromStdin, readWordsFromStdin } from '../ui/prompts.js'
 import { requirePassphraseConfirmation } from '../ui/auth.js'
 import { configureHelp } from '../ui/help.js'
 import { createTable } from '../ui/tables.js'
@@ -157,7 +157,8 @@ export function registerWalletCommand (program) {
             'Set WDK_PASSPHRASE, or run from a terminal.'
           )
         }
-        seedPhrase = await readLineFromStdin()
+        // In a terminal there is no end of input to wait for: Enter ends the phrase.
+        seedPhrase = process.stdin.isTTY ? await readLineFromStdin() : await readWordsFromStdin()
       } else {
         if (!program.opts().json) console.log(chalk.dim('Enter your BIP-39 seed phrase (12 or 24 words).'))
         seedPhrase = (await promptSeedPhrase()).trim()
@@ -169,6 +170,7 @@ export function registerWalletCommand (program) {
           ErrorCode.INVALID_ARGUMENT
         )
       }
+      const words = seedPhrase.split(/\s+/).length
 
       if (!program.opts().json) {
         console.log(
@@ -196,7 +198,7 @@ export function registerWalletCommand (program) {
 
       const spinner = program.opts().json ? null : ora('Encrypting and storing seed phrase...').start()
       await keyService.store(seedPhrase, passphrase, name)
-      spinner?.succeed(`Seed phrase imported and encrypted as '${name}'.`)
+      spinner?.succeed(`Seed phrase (${words} words) imported and encrypted as '${name}'.`)
 
       let setAsDefault = false
       if (!configService.getDefaultWallet()) {
@@ -205,7 +207,7 @@ export function registerWalletCommand (program) {
       }
 
       if (program.opts().json) {
-        console.log(JSON.stringify({ wallet: name, imported: true, setAsDefault }))
+        console.log(JSON.stringify({ wallet: name, imported: true, words, setAsDefault }))
       } else {
         if (setAsDefault) console.log(chalk.dim('  Set as default wallet.'))
       }

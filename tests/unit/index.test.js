@@ -147,6 +147,7 @@ describe('stdin secret flags', () => {
     expect(JSON.parse(result.stdout)).toEqual({
       wallet: 'stdintest',
       imported: true,
+      words: 12,
       setAsDefault: true
     })
     expect(result.stdout).not.toContain('abandon')
