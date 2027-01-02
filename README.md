@@ -646,7 +646,7 @@ Additional networks can be added with `wdk network create`. See [Adding Custom N
 
 ## Non-Interactive Mode
 
-All commands support `--json` for machine-parseable output. Commands that require passphrase input (wallet create, unlock, export, delete, and config set/reset) can be run non-interactively by setting the `WDK_PASSPHRASE` environment variable. `wallet import` additionally reads the seed phrase from stdin with `--seed-stdin`, on one or more lines, and `wallet change-passphrase` reads the new passphrase from stdin with `--new-passphrase-stdin`.
+All commands support `--json` for machine-parseable output. Commands that require passphrase input (wallet create, unlock, export, delete, and config set/reset) can be run non-interactively by setting the `WDK_PASSPHRASE` environment variable. `wallet import` additionally reads the seed phrase from stdin with `--seed-stdin`. Piped input is read to the end, so the phrase can span several lines, but the input must be closed and contain nothing else. In a terminal, only the first line is read. `wallet change-passphrase` reads the new passphrase from stdin with `--new-passphrase-stdin`.
 
 ```bash
 # CI/CD: create and unlock a wallet without interactive prompts
