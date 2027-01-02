@@ -29,9 +29,11 @@ import {
   isNetworkDisabled,
   saveCustomNetwork,
   deleteCustomNetwork,
-  getChainId
+  getChainId,
+  getFeeTokenAddress
 } from '../../../src/config/networks.js'
 import { configService } from '../../../src/services/config-service.js'
+import { getTokenByAddress } from '../../../src/services/token-service.js'
 
 const BUILT_IN_NETWORK_NAMES = [
   'bitcoin', 'bitcoin-testnet3', 'ethereum', 'sepolia', 'polygon', 'arbitrum',
@@ -120,6 +122,110 @@ describe('getChainId', () => {
     jest.spyOn(configService, 'get').mockImplementation(() => undefined)
 
     expect(getChainId('mystery-net')).toBe('wdk:mystery-net')
+  })
+})
+
+describe('getFeeTokenAddress', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it.each([
+    ['smart-account-ethereum', '0xdAC17F958D2ee523a2206206994597C13D831ec7', 'USDT', 6],
+    ['smart-account-sepolia', '0xd077A400968890Eacc75cdc901F0356c943e4fDb', 'USDT', 6],
+    ['smart-account-polygon', '0xc2132D05D31c914a87C6611C10748AEb04B58e8F', 'USDT0', 6],
+    ['smart-account-arbitrum', '0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9', 'USDT0', 6],
+    ['smart-account-base', '0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2', 'USDT', 6],
+    ['smart-account-plasma', '0xB8CE59FC3717ada4C02eaDF9682A9e934F625ebb', 'USDT0', 6]
+  ])('returns the registered paymaster token address for %s', (network, expectedAddress, expectedSymbol, expectedDecimals) => {
+    const address = getFeeTokenAddress(network)
+    const token = getTokenByAddress(network, expectedAddress)
+
+    expect(address).toBe(expectedAddress)
+    expect(token.symbol).toBe(expectedSymbol)
+    expect(token.decimals).toBe(expectedDecimals)
+  })
+
+  it.each([
+    'ethereum',
+    'sepolia',
+    'polygon',
+    'arbitrum',
+    'base',
+    'bitcoin',
+    'solana',
+    'spark',
+    'tron'
+  ])('returns undefined for native-gas network %s', (network) => {
+    expect(getFeeTokenAddress(network)).toBeUndefined()
+  })
+
+  it('returns undefined when useNativeCoins is enabled in effective network config', () => {
+    jest.spyOn(configService, 'get').mockImplementation((key) =>
+      key === 'networks.smart-account-ethereum'
+        ? {
+            useNativeCoins: true,
+            paymasterToken: { address: '0xdAC17F958D2ee523a2206206994597C13D831ec7' }
+          }
+        : undefined
+    )
+
+    expect(getFeeTokenAddress('smart-account-ethereum')).toBeUndefined()
+  })
+
+  it('returns undefined when isSponsored is enabled in effective network config', () => {
+    jest.spyOn(configService, 'get').mockImplementation((key) =>
+      key === 'networks.smart-account-ethereum'
+        ? {
+            isSponsored: true,
+            paymasterToken: { address: '0xdAC17F958D2ee523a2206206994597C13D831ec7' }
+          }
+        : undefined
+    )
+
+    expect(getFeeTokenAddress('smart-account-ethereum')).toBeUndefined()
+  })
+
+  it('returns an overridden paymaster token address from user config', () => {
+    const CUSTOM_PAYMASTER = '0x3333333333333333333333333333333333333333'
+    jest.spyOn(configService, 'get').mockImplementation((key) =>
+      key === 'networks.smart-account-ethereum'
+        ? { paymasterToken: { address: CUSTOM_PAYMASTER } }
+        : undefined
+    )
+
+    expect(getFeeTokenAddress('smart-account-ethereum')).toBe(CUSTOM_PAYMASTER)
+  })
+
+  it('respects user config that clears or omits paymasterToken without falling back to built-in defaults', () => {
+    jest.spyOn(configService, 'get').mockImplementation((key) =>
+      key === 'networks.smart-account-ethereum'
+        ? { chainId: 1, paymasterToken: null }
+        : undefined
+    )
+    expect(getFeeTokenAddress('smart-account-ethereum')).toBeUndefined()
+
+    jest.spyOn(configService, 'get').mockImplementation((key) =>
+      key === 'networks.smart-account-ethereum'
+        ? { chainId: 1 }
+        : undefined
+    )
+    expect(getFeeTokenAddress('smart-account-ethereum')).toBeUndefined()
+
+    jest.spyOn(configService, 'get').mockImplementation((key) =>
+      key === 'networks.smart-account-ethereum'
+        ? { paymasterToken: { address: '' } }
+        : undefined
+    )
+    expect(getFeeTokenAddress('smart-account-ethereum')).toBeUndefined()
+  })
+
+  it('returns undefined for unknown and inherited object property names', () => {
+    jest.spyOn(configService, 'get').mockImplementation(() => undefined)
+
+    expect(getFeeTokenAddress('unknown-net')).toBeUndefined()
+    expect(getFeeTokenAddress('constructor')).toBeUndefined()
+    expect(getFeeTokenAddress('__proto__')).toBeUndefined()
   })
 })
 

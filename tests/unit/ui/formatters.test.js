@@ -16,7 +16,8 @@ import {
   formatAmount,
   formatAddress,
   formatTxHash,
-  formatNetworkLabel
+  formatNetworkLabel,
+  formatTokenAmount
 } from '../../../src/ui/formatters.js'
 
 describe('formatters', () => {
@@ -84,6 +85,67 @@ describe('formatters', () => {
       expect(formatNetworkLabel('ethereum')).toBe('Ethereum (ETH)')
       expect(formatNetworkLabel('bitcoin')).toBe('Bitcoin (BTC)')
       expect(formatNetworkLabel('polygon')).toBe('Polygon (POL)')
+    })
+  })
+
+  describe('formatTokenAmount', () => {
+    it('formats native currency amounts when token is omitted', () => {
+      expect(formatTokenAmount(21000000000000n, '21000000000000', 'ethereum')).toEqual({
+        formatted: '0.000021 ETH',
+        symbol: 'ETH'
+      })
+    })
+
+    it('formats registered smart-account paymaster tokens with token decimals and symbol', () => {
+      expect(
+        formatTokenAmount(
+          96000n,
+          '96000',
+          'smart-account-arbitrum',
+          '0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9'
+        )
+      ).toEqual({
+        formatted: '0.096 USDT0',
+        symbol: 'USDT0'
+      })
+      expect(
+        formatTokenAmount(
+          96000n,
+          '96000',
+          'smart-account-base',
+          '0xfde4C96c8593536E31F229EA8f37b2ADa2699bb2'
+        )
+      ).toEqual({
+        formatted: '0.096 USDT',
+        symbol: 'USDT'
+      })
+    })
+
+    it('matches registered EVM paymaster token addresses case-insensitively', () => {
+      expect(
+        formatTokenAmount(
+          96000n,
+          '96000',
+          'smart-account-arbitrum',
+          '0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9'
+        )
+      ).toEqual({
+        formatted: '0.096 USDT0',
+        symbol: 'USDT0'
+      })
+    })
+
+    it('falls back to raw base units for an unregistered token address', () => {
+      expect(
+        formatTokenAmount(
+          96000n,
+          '96000',
+          'smart-account-sepolia',
+          '0x9999999999999999999999999999999999999999'
+        )
+      ).toEqual({
+        formatted: '96000 tokens (base units)'
+      })
     })
   })
 })
