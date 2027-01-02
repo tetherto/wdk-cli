@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import { createInterface } from 'node:readline'
+import { text } from 'node:stream/consumers'
 import { input, password } from '@inquirer/prompts'
 import chalk from 'chalk'
 import { WdkCliError, ErrorCode } from '../errors/index.js'
@@ -70,4 +71,14 @@ export async function readLineFromStdin () {
   } finally {
     rl.close()
   }
+}
+
+/**
+ * Reads everything piped to stdin and joins the words with single spaces, so a
+ * seed phrase saved over several lines is read in full.
+ *
+ * @returns {Promise<string>} The words, or an empty string when there are none.
+ */
+export async function readWordsFromStdin () {
+  return (await text(process.stdin)).trim().split(/\s+/).join(' ')
 }
