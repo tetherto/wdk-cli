@@ -172,10 +172,10 @@ describe('stdin secret flags', () => {
   })
 
   it.each([
-    ['a phrase with a note after it', `${'abandon '.repeat(23)}art\nmy note\n`],
-    ['two phrases', `${DUMMY_SEED}\n${DUMMY_SEED}\n`],
-    ['empty input', '']
-  ])('refuses %s', (_, input) => {
+    ['a phrase with a note after it', `${'abandon '.repeat(23)}art\nmy note\n`, 26],
+    ['two phrases', `${DUMMY_SEED}\n${DUMMY_SEED}\n`, 24],
+    ['empty input', '', 0]
+  ])('refuses %s and says how many words it read', (_, input, words) => {
     const result = runCli(['wallet', 'import', '--name', 'refused', '--seed-stdin', '--json'], {
       input,
       env: { WDK_PASSPHRASE: DUMMY_PASSPHRASE }
@@ -184,7 +184,8 @@ describe('stdin secret flags', () => {
     expect(result.status).toBe(1)
     expect(JSON.parse(result.stdout)).toEqual({
       error: 'Invalid seed phrase. Must be 12 or 24 valid BIP-39 words.',
-      code: 'INVALID_ARGUMENT'
+      code: 'INVALID_ARGUMENT',
+      suggestion: `Words read: ${words}.`
     })
   })
 

@@ -164,13 +164,14 @@ export function registerWalletCommand (program) {
         seedPhrase = (await promptSeedPhrase()).trim()
       }
 
+      const words = seedPhrase ? seedPhrase.split(/\s+/).length : 0
       if (!keyService.validate(seedPhrase)) {
         throw new WdkCliError(
           'Invalid seed phrase. Must be 12 or 24 valid BIP-39 words.',
-          ErrorCode.INVALID_ARGUMENT
+          ErrorCode.INVALID_ARGUMENT,
+          `Words read: ${words}.`
         )
       }
-      const words = seedPhrase.split(/\s+/).length
 
       if (!program.opts().json) {
         console.log(
