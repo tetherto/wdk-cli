@@ -13,7 +13,8 @@
 // limitations under the License.
 
 import { jest } from '@jest/globals'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -152,6 +153,39 @@ describe('stdin secret flags', () => {
     })
     expect(result.stdout).not.toContain('abandon')
     expect(result.stderr).not.toContain('abandon')
+  })
+
+  it('ends the phrase at Enter when stdin is a terminal', async () => {
+    const child = spawn(
+      process.execPath,
+      ['--import=data:text/javascript,process.stdin.isTTY=true', CLI_BIN, 'wallet', 'import', '--name', 'terminal', '--seed-stdin', '--json'],
+      { env: { ...process.env, XDG_CONFIG_HOME: configDir, WDK_PASSPHRASE: DUMMY_PASSPHRASE }, timeout: 20000 }
+    )
+    let stdout = ''
+    child.stdout.on('data', (chunk) => { stdout += chunk })
+    // No end(): a terminal never closes stdin, so only Enter can end the phrase.
+    child.stdin.write(`${DUMMY_SEED}\n`)
+    const [code] = await once(child, 'close')
+
+    expect(code).toBe(0)
+    expect(JSON.parse(stdout)).toMatchObject({ wallet: 'terminal', words: 12 })
+  })
+
+  it.each([
+    ['a phrase with a note after it', `${'abandon '.repeat(23)}art\nmy note\n`],
+    ['two phrases', `${DUMMY_SEED}\n${DUMMY_SEED}\n`],
+    ['empty input', '']
+  ])('refuses %s', (_, input) => {
+    const result = runCli(['wallet', 'import', '--name', 'refused', '--seed-stdin', '--json'], {
+      input,
+      env: { WDK_PASSPHRASE: DUMMY_PASSPHRASE }
+    })
+
+    expect(result.status).toBe(1)
+    expect(JSON.parse(result.stdout)).toEqual({
+      error: 'Invalid seed phrase. Must be 12 or 24 valid BIP-39 words.',
+      code: 'INVALID_ARGUMENT'
+    })
   })
 
   it('fails cleanly with --seed-stdin when stdin is piped and WDK_PASSPHRASE is unset', () => {
